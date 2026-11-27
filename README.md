@@ -14,7 +14,8 @@ EventBridge (10분 / 08:00 / 21:00) ──▶ λ todori-scheduler ──▶ Noti
 
 | 하는 일 | 방법 |
 |---|---|
-| 등록 | `/todo text:내일까지 k6 알아보기 category:사이` (🔥 지금 할 일, `type:📌 해야 할 일`로 길게 가는 일) · `/wish text:기타 배우기` (💭 하고 싶은 일, 재촉 안 함) · 노션에 직접 한 줄 써도 10분 안에 정리돼요 |
+| 자연어 | `/to 내일까지 K6 붙이기` · `/to K6 금요일로 미뤄줘` · `/to 레쥬메 끝났어` · `/to 뭐 남았어?` — 등록·목록은 바로, 수정·완료는 [적용]/[취소] 버튼으로 확인 |
+| 등록 | `/add text:내일까지 k6 알아보기 category:사이` (🔥 지금 할 일, `type:📌 해야 할 일`로 길게 가는 일) · `/wish text:기타 배우기` (💭 하고 싶은 일, 재촉 안 함) · 노션에 직접 한 줄 써도 10분 안에 정리돼요 |
 | 목록 | `/list` |
 | 완료 | `/done item:` (자동완성) · 노션에서 직접 체크 · 자동 제안 DM의 `[완료]` 버튼 |
 | 마감 변경 | 노션에서 📅 날짜를 클릭해서 바꾸면 돼요 (마감 지남 구역에서 자동으로 원래 구역으로 돌아가요) |
@@ -91,7 +92,7 @@ sam deploy --guided     # 스택 이름: todori, 리전: ap-northeast-2, 파라�
 
 ```bash
 pip install pytest PyNaCl
-python -m pytest -q        # 61개
+python -m pytest -q        # 68개
 ```
 
 ```

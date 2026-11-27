@@ -313,10 +313,10 @@ def archive_finished(today: date | None = None) -> list[Todo]:
 
 
 def add(text: str, kind: str = "now", today: date | None = None, due: date | None = None,
-        category: str = "") -> Todo:
-    """due 를 주면 자연어 해석을 건너뛴다 (놓친 할 일 제안처럼 마감을 이미 아는 경우)."""
+        category: str = "", parse: bool = True) -> Todo:
+    """due 를 주거나 parse=False 면 자연어 날짜 해석을 건너뛴다 (/to 처럼 이미 해석된 경우)."""
     today = today or today_kst()
-    title, parsed = (text.strip(), None) if due else dateparse.parse(text, today)
+    title, parsed = (text.strip(), None) if (due or not parse) else dateparse.parse(text, today)
     due = due or parsed
     category = category.strip() if kind in CATEGORIZED else ""
     t = Todo("", kind, title or text, due, today, False, kind=kind, category=category)
@@ -351,3 +351,28 @@ def recent_archive(days: int = 7, today: date | None = None) -> list[Todo]:
     since = today - timedelta(days=days - 1)
     done = [t for t in load(("archive", "overdue", "now", "must", "wish"), today) if t.checked and t.done]
     return [t for t in done if since <= t.done <= today]
+
+
+def edit(title: str, today: date | None = None, *, new_title: str | None = None,
+         due: date | None | str = "keep", kind: str | None = None, category: str | None = None) -> Todo | None:
+    """진행 중인 할 일 하나를 고친다. 안 준 값은 그대로. due=None 이면 마감 삭제.
+    구역이나 카테고리가 바뀌면 새 위치에 만들고 원래 블록을 지운다."""
+    today = today or today_kst()
+    t = find(title, active(today))
+    if not t:
+        return None
+    new = replace(t, title=(new_title or t.title).strip(),
+                  due=t.due if due == "keep" else due,
+                  kind=kind or t.kind)
+    if new.kind not in CATEGORIZED:
+        new = replace(new, category="")
+    elif category is not None:
+        new = replace(new, category=category.strip())
+    elif kind and kind != t.kind:
+        new = replace(new, category="")  # 다른 구역으로 가면 예전 카테고리는 의미 없음
+    target = "overdue" if new.due and new.due < today else new.kind
+    if target == t.container and new.category == t.category:
+        return _write(new, target, today)  # 같은 자리 → 글자만 수정
+    created = _insert(target, replace(new, container=target), today)
+    notion.delete_block(t.block_id)
+    return replace(new, container=target, block_id=created["id"] if created else t.block_id)

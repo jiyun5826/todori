@@ -111,6 +111,10 @@ def worker(data: dict):
         if data["type"] == COMPONENT:
             content, components = on_button(data["data"]["custom_id"])
             discord_api.edit_original(token, content, components)
+        elif data["data"]["name"] == "to":  # 자연어 → 등록·목록은 바로, 수정·완료는 확인 버튼
+            import nlp
+            content, components = nlp.handle(str(_options(data).get("text", "")))
+            discord_api.edit_original(token, content, components)
         else:
             discord_api.edit_original(token, on_command(data["data"]["name"], _options(data)))
     except Exception as e:
@@ -128,7 +132,7 @@ def on_command(name: str, opts: dict) -> str:
     import reports
     import todos
     today = todos.today_kst()
-    if name in ("todo", "wish"):
+    if name in ("add", "todo", "wish"):  # todo 는 예전 이름 (등록 갱신 전 호환)
         kind = "wish" if name == "wish" else (opts.get("type") or "now")
         t = todos.add(str(opts.get("text", "")), kind, today, category=str(opts.get("category") or ""))
         due = f"마감 {todos.md(t.due)} ({t.d_label(today)})" if t.due else "마감 없음"
@@ -149,6 +153,9 @@ def on_button(custom_id: str) -> tuple[str, list]:
     import store
     import todos
     kind, answer, sid = custom_id.split(":", 2)
+    if kind == "to":
+        import nlp
+        return nlp.on_button(answer, sid), []
     sugg = store.get(f"sugg#{sid}")
     if not sugg:
         return "이 제안은 만료됐어요 (14일 지남).", []
