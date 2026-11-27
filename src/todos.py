@@ -314,7 +314,7 @@ def archive_finished(today: date | None = None) -> list[Todo]:
 
 def add(text: str, kind: str = "now", today: date | None = None, due: date | None = None,
         category: str = "", parse: bool = True) -> Todo:
-    """due 를 주거나 parse=False 면 자연어 날짜 해석을 건너뛴다 (/to 처럼 이미 해석된 경우)."""
+    """due 를 주거나 parse=False 면 자연어 날짜 해석을 건너뛴다 (/todo 자연어처럼 이미 해석된 경우)."""
     today = today or today_kst()
     title, parsed = (text.strip(), None) if (due or not parse) else dateparse.parse(text, today)
     due = due or parsed

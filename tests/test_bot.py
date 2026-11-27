@@ -79,7 +79,7 @@ def test_stranger_blocked(signed):
 
 
 def test_command_flow(fake):
-    assert "스페인어 암기" in interactions.on_command("todo", {"text": "내일까지 스페인어 암기"})
+    assert "스페인어 암기" in interactions.on_command("add", {"text": "내일까지 스페인어 암기"})
     assert "스페인어 암기" in interactions.on_command("list", {})
     assert "완료" in interactions.on_command("done", {"item": "스페인어 암기"})
 
@@ -302,7 +302,7 @@ def test_worker_runs_each_interaction_once(fake, fake_store, monkeypatch):
     edits = []
     monkeypatch.setattr(discord_api, "edit_original", lambda token, content, components=None: edits.append(content))
     monkeypatch.setattr(todos, "today_kst", lambda: FRI)
-    data = {"id": "i1", "token": "t", "type": 2, "data": {"name": "todo", "options": [{"name": "text", "value": "깃 배포"}]}}
+    data = {"id": "i1", "token": "t", "type": 2, "data": {"name": "add", "options": [{"name": "text", "value": "깃 배포"}]}}
     interactions.worker(data)
     interactions.worker(data)          # 같은 인터랙션 재시도
     assert fake.lines("c-now") == ["깃 배포 · 등록 11/27"]

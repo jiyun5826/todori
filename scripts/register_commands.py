@@ -1,4 +1,4 @@
-"""디스코드 슬래시 명령어 /to /add /wish /list /done 등록 (명령어 정의를 바꿀 때마다 다시 실행).
+"""디스코드 슬래시 명령어 /todo /add /wish /list /done 등록 (명령어 정의를 바꿀 때마다 다시 실행).
 
 사용법:
   DISCORD_APP_ID=... DISCORD_BOT_TOKEN=... python scripts/register_commands.py
@@ -11,7 +11,7 @@ import urllib.request
 WHERE = {"integration_types": [0, 1], "contexts": [0, 1, 2]}
 
 COMMANDS = [
-    {"name": "to", "description": "자연어로 뭐든지 (예: 내일까지 K6 붙이기 / K6 금요일로 미뤄줘 / 레쥬메 끝났어)", **WHERE,
+    {"name": "todo", "description": "자연어로 뭐든지 (예: 내일까지 K6 붙이기 / K6 금요일로 미뤄줘 / 레쥬메 끝났어)", **WHERE,
      "options": [{"type": 3, "name": "text", "description": "하고 싶은 말 그대로", "required": True}]},
     {"name": "add", "description": "할 일 등록 (예: 내일까지 스페인어 암기) — 기본은 🔥 지금 할 일", **WHERE,
      "options": [
