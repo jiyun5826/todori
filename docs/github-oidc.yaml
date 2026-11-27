@@ -1,19 +1,17 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  투두리 GitHub Actions 배포용 IAM 역할 (OIDC). 액세스 키 없이 GitHub 가 발급한 단기 토큰으로
-  이 역할을 빌려 sam deploy 한다. 신뢰 정책은 지정한 저장소의 main 브랜치로만 제한.
-  실행: aws cloudformation deploy --template-file docs/github-oidc.yaml --stack-name todori-github-oidc
-        --capabilities CAPABILITY_NAMED_IAM --region ap-northeast-2 --parameter-overrides GitHubRepo=<owner>/<repo>
+  Todori - IAM role for GitHub Actions deploys via OIDC (no long-lived access keys).
+  Trust is limited to the main branch of the given repository.
 
 Parameters:
   GitHubRepo:
     Type: String
-    Description: "owner/repo (예: jiyun5826/todori)"
+    Description: "owner/repo, e.g. jiyun5826/todori"
   CreateOidcProvider:
     Type: String
     AllowedValues: ["true", "false"]
     Default: "false"
-    Description: 계정에 token.actions.githubusercontent.com OIDC 공급자가 없을 때만 true
+    Description: Set true only if the account has no token.actions.githubusercontent.com OIDC provider yet
   AppStackName:
     Type: String
     Default: todori
@@ -105,5 +103,5 @@ Resources:
 
 Outputs:
   DeployRoleArn:
-    Description: GitHub 저장소 Secrets 의 AWS_DEPLOY_ROLE_ARN 에 넣을 값
+    Description: Put this into the GitHub secret AWS_DEPLOY_ROLE_ARN
     Value: !GetAtt DeployRole.Arn

@@ -111,3 +111,23 @@ scripts/           setup_notion.py, register_commands.py
 - 제목 뒤의 **회색 글씨**는 봇이 관리하는 부분이에요. 줄 끝에 이어서 입력해 회색이 된 글자는 봇이 아는 형식(📅, 🚨 N일 지남, 등록·완료 M/D, 해야할일·하고싶은일)이 아니면 제목으로 되돌리고, 다음 sync 때 검정 글씨로 다시 써요.
 - 10분 sync와 08:00·21:00 작업이 동시에 돌 수 있어요. 둘 다 같은 "원하는 상태"를 계산해서 대부분 문제없지만, 드물게 한 줄이 중복될 수 있어요.
 - 노션 API에는 블록 이동 기능이 없어서, 구역을 옮길 때는 새로 만들고 원래 블록을 지워요. 그래서 블록 링크는 바뀔 수 있어요.
+
+## 자동 배포 (GitHub Actions)
+
+- `ci.yml`: main 이 아닌 브랜치 push·PR 마다 pytest
+- `deploy.yml`: main 에 push 하면 pytest → `sam build` → `sam deploy`
+- AWS 인증은 **액세스 키 없이 GitHub OIDC**: 배포 전용 역할 `todori-github-deploy` 를 잠깐 빌려 씀. 신뢰 정책은 이 저장소의 main 브랜치로만 제한, 권한은 todori 스택 리소스로 한정 ([docs/github-oidc.yaml](docs/github-oidc.yaml))
+
+처음 한 번:
+
+```bash
+aws cloudformation deploy --template-file docs/github-oidc.yaml --stack-name todori-github-oidc \
+  --capabilities CAPABILITY_NAMED_IAM --region ap-northeast-2 --parameter-overrides GitHubRepo=<owner>/<repo>
+```
+
+GitHub 저장소 Settings → Secrets and variables → Actions 에 넣을 값:
+
+| 종류 | 이름 |
+| --- | --- |
+| Secrets | `AWS_DEPLOY_ROLE_ARN` (위 스택 출력), `NOTION_TOKEN`, `NOTION_ALOC_TOKEN`, `DISCORD_BOT_TOKEN`, `ANTHROPIC_API_KEY` |
+| Variables | `NOTION_TODO_PAGE_ID`, `NOTION_OVERDUE_ID`, `NOTION_NOW_ID`, `NOTION_MUST_ID`, `NOTION_WISH_ID`, `NOTION_ARCHIVE_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_APP_ID`, `DISCORD_USER_ID`, `DISCORD_CHANNEL_ID` |
