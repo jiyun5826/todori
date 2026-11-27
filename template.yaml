@@ -1,0 +1,120 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: 투두리(Todori) — Notion 체크리스트 할 일 리마인더 봇 (Discord 슬래시 명령어 + Lambda)
+
+Parameters:
+  NotionToken: {Type: String, NoEcho: true}
+  NotionAlocToken: {Type: String, NoEcho: true, Default: "", Description: "알록 워크스페이스 integration 토큰 (비우면 내 노션만 감지)"}
+  NotionTodoPageId: {Type: String, Description: "CS 페이지 ID"}
+  NotionOverdueId: {Type: String, Description: "🚨 마감 지남 콜아웃 블록 ID"}
+  NotionNowId: {Type: String, Description: "🔥 지금 할 일 콜아웃 블록 ID"}
+  NotionWishId: {Type: String, Description: "💭 하고 싶은 일 콜아웃 블록 ID"}
+  NotionMustId: {Type: String, Description: "📌 해야 할 일 콜아웃 블록 ID"}
+  NotionArchiveId: {Type: String, Description: "✅ 완료 보관함 토글 블록 ID"}
+  DiscordPublicKey: {Type: String}
+  DiscordBotToken: {Type: String, NoEcho: true}
+  DiscordAppId: {Type: String}
+  DiscordUserId: {Type: String, Description: "내 디스코드 사용자 ID"}
+  DiscordChannelId: {Type: String, Default: "", Description: "알림을 보낼 서버 채널 ID (비우면 DM)"}
+  AnthropicApiKey: {Type: String, NoEcho: true, Default: "", Description: "비우면 LLM 기능(날짜 보조 해석, 자동 완료 감지) 꺼짐"}
+  AnthropicModel: {Type: String, Default: "claude-haiku-5-5"}
+  OwnerNames: {Type: String, Default: "정지윤"}
+  StaleDays: {Type: String, Default: "3"}
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [x86_64]
+    CodeUri: src/
+    MemorySize: 256
+    Timeout: 60
+    Environment:
+      Variables:
+        NOTION_TOKEN: !Ref NotionToken
+        NOTION_ALOC_TOKEN: !Ref NotionAlocToken
+        NOTION_TODO_PAGE_ID: !Ref NotionTodoPageId
+        NOTION_OVERDUE_ID: !Ref NotionOverdueId
+        NOTION_NOW_ID: !Ref NotionNowId
+        NOTION_WISH_ID: !Ref NotionWishId
+        NOTION_MUST_ID: !Ref NotionMustId
+        NOTION_ARCHIVE_ID: !Ref NotionArchiveId
+        DISCORD_PUBLIC_KEY: !Ref DiscordPublicKey
+        DISCORD_BOT_TOKEN: !Ref DiscordBotToken
+        DISCORD_APP_ID: !Ref DiscordAppId
+        DISCORD_USER_ID: !Ref DiscordUserId
+        DISCORD_CHANNEL_ID: !Ref DiscordChannelId
+        ANTHROPIC_API_KEY: !Ref AnthropicApiKey
+        ANTHROPIC_MODEL: !Ref AnthropicModel
+        OWNER_NAMES: !Ref OwnerNames
+        STALE_DAYS: !Ref StaleDays
+        STATE_TABLE: !Ref StateTable
+
+Resources:
+  StateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: todori-state
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: pk, AttributeType: S}]
+      KeySchema: [{AttributeName: pk, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}
+
+  # 슬래시 명령어·버튼을 받는 함수. 3초 안에 지연 응답 → 자기 자신을 비동기 호출해서 실제 처리
+  InteractionsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: todori-interactions
+      Handler: interactions.handler
+      MemorySize: 512  # CPU 가 메모리에 비례 → 디스코드 3초 안에 '처리 중' 응답
+      EventInvokeConfig:  # worker 비동기 호출은 재시도하지 않음 (재시도 = 할 일 중복 등록)
+        MaximumRetryAttempts: 0
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref StateTable}
+        - Statement:
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              # 자기 자신 참조는 순환 참조가 되므로 이름으로 ARN 을 만든다
+              Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:todori-interactions
+      Events:
+        Discord:
+          Type: HttpApi
+          Properties: {Path: /interactions, Method: POST}
+
+  SchedulerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: todori-scheduler
+      Handler: scheduler.handler
+      Timeout: 300
+      # 재시도 폭주 방지: 실패 시 1번만, 10분 넘은 이벤트는 버림 (어차피 다음 sync 가 10분 뒤에 돈다)
+      EventInvokeConfig:
+        MaximumRetryAttempts: 1
+        MaximumEventAgeInSeconds: 600
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref StateTable}
+      Events:
+        Sync:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(10 minutes)
+            Input: '{"task": "sync"}'
+            RetryPolicy: {MaximumRetryAttempts: 0}
+        Morning:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 8 * * ? *)
+            ScheduleExpressionTimezone: Asia/Seoul
+            Input: '{"task": "morning"}'
+            RetryPolicy: {MaximumRetryAttempts: 2}
+        Evening:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 21 * * ? *)
+            ScheduleExpressionTimezone: Asia/Seoul
+            Input: '{"task": "evening"}'
+            RetryPolicy: {MaximumRetryAttempts: 2}
+
+Outputs:
+  InteractionsEndpoint:
+    Description: 디스코드 개발자 포털 > General Information > Interactions Endpoint URL 에 붙여넣기
+    Value: !Sub https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/interactions
