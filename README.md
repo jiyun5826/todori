@@ -120,9 +120,10 @@ scripts/           setup_notion.py, register_commands.py
 
 처음 한 번:
 
+# 저장소의 OIDC sub 형식 (새 저장소는 숫자 ID가 붙는 immutable subject): gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix
 ```bash
 aws cloudformation deploy --template-file docs/github-oidc.yaml --stack-name todori-github-oidc \
-  --capabilities CAPABILITY_NAMED_IAM --region ap-northeast-2 --parameter-overrides GitHubRepo=<owner>/<repo>
+  --capabilities CAPABILITY_NAMED_IAM --region ap-northeast-2 --parameter-overrides GitHubSubjectPrefix=<아래 명령 출력값>
 ```
 
 GitHub 저장소 Settings → Secrets and variables → Actions 에 넣을 값:

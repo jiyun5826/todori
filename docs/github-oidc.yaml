@@ -4,9 +4,12 @@ Description: >
   Trust is limited to the main branch of the given repository.
 
 Parameters:
-  GitHubRepo:
+  GitHubSubjectPrefix:
     Type: String
-    Description: "owner/repo, e.g. jiyun5826/todori"
+    Description: >
+      OIDC sub prefix of the repo. Read it with
+      gh api repos/<owner>/<repo>/actions/oidc/customization/sub  (field sub_claim_prefix),
+      e.g. repo:owner@123/repo@456 (immutable subject) or repo:owner/repo (legacy)
   CreateOidcProvider:
     Type: String
     AllowedValues: ["true", "false"]
@@ -42,7 +45,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:ref:refs/heads/main
+                token.actions.githubusercontent.com:sub: !Sub ${GitHubSubjectPrefix}:ref:refs/heads/main
       Policies:
         - PolicyName: sam-deploy-todori
           PolicyDocument:
