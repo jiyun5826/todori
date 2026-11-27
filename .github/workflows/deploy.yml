@@ -74,3 +74,10 @@ jobs:
               "DiscordUserId=${{ vars.DISCORD_USER_ID }}" \
               "DiscordChannelId=${{ vars.DISCORD_CHANNEL_ID }}" \
               "AnthropicApiKey=${ANTHROPIC_API_KEY}"
+
+      # 슬래시 명령어 목록을 코드와 맞춘다 (같은 목록으로 덮어쓰는 PUT 이라 매번 실행해도 안전)
+      - name: Register Discord commands
+        env:
+          DISCORD_APP_ID: ${{ vars.DISCORD_APP_ID }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: python scripts/register_commands.py

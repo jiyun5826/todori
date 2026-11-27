@@ -116,7 +116,7 @@ scripts/           setup_notion.py, register_commands.py
 ## 자동 배포 (GitHub Actions)
 
 - `ci.yml`: main 이 아닌 브랜치 push·PR 마다 pytest
-- `deploy.yml`: main 에 push 하면 pytest → `sam build` → `sam deploy`
+- `deploy.yml`: main 에 push 하면 pytest → `sam build` → `sam deploy` → 디스코드 슬래시 명령어 등록
 - AWS 인증은 **액세스 키 없이 GitHub OIDC**: 배포 전용 역할 `todori-github-deploy` 를 잠깐 빌려 씀. 신뢰 정책은 이 저장소의 main 브랜치로만 제한, 권한은 todori 스택 리소스로 한정 ([docs/github-oidc.yaml](docs/github-oidc.yaml))
 
 처음 한 번:
