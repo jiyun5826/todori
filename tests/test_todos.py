@@ -176,6 +176,6 @@ def test_must_not_nagged_in_morning():
     import reports
     must = todos.Todo("x", "must", "AI Practitioner", None, date(2026, 11, 1), False, kind="must")
     now = todos.Todo("y", "now", "레쥬메 작성", None, date(2026, 11, 20), False, kind="now")
-    msg = reports.morning([must, now], FRI)
+    msg = reports.morning([must, now], FRI)["description"]
     assert "레쥬메 작성" in msg and "AI Practitioner" not in msg
-    assert "📌 **해야 할 일 1개**" in reports.weekly([must], [], date(2026, 11, 29))
+    assert "📌 **해야 할 일 (1)**" in reports.weekly([must], [], date(2026, 11, 29))["description"]

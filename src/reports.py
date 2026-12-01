@@ -16,7 +16,35 @@ def _sort(ts):
     return sorted(ts, key=lambda t: (t.due or date.max, t.registered))
 
 
-def morning(todos: list[Todo], today: date, archived_yesterday: int = 0) -> str:
+def _embed(title: str, lines: list[str], footer: str, color: int) -> dict:
+    desc = "\n".join(lines).strip()
+    if len(desc) > 4000:
+        desc = desc[:3990] + "\n…"
+    return {"title": title, "description": desc, "color": color, "footer": {"text": footer}}
+
+
+def _grouped(ts: list[Todo], limit: int = 8) -> list[str]:
+    """카테고리별로 한 줄씩: **카테고리** · a, b, c  (limit 개 넘으면 '외 N개')."""
+    shown, rest = ts[:limit], len(ts) - limit
+    cats = list(dict.fromkeys(t.category for t in shown))
+    out = []
+    for c in cats:
+        names = ", ".join(t.title for t in shown if t.category == c)
+        label = c or ("기타" if len(cats) > 1 else "")
+        out.append(f"**{label}** · {names}" if label else names)
+    if rest > 0:
+        out.append(f"-# … 외 {rest}개 · `/list` 로 전체 보기")
+    return out
+
+
+def _capped(lines: list[str], limit: int = 5) -> list[str]:
+    return lines[:limit] + ([f"-# … 외 {len(lines) - limit}개"] if len(lines) > limit else [])
+
+
+RED, ORANGE, GREEN, BLUE = 0xE5484D, 0xF5A524, 0x30A46C, 0x5B8DEF
+
+
+def morning(todos: list[Todo], today: date, archived_yesterday: int = 0) -> dict:
     open_ = [t for t in todos if not t.checked]
     overdue = _sort(t for t in open_ if t.due and t.due < today)
     today_ = [t for t in open_ if t.due == today]
@@ -24,20 +52,20 @@ def morning(todos: list[Todo], today: date, archived_yesterday: int = 0) -> str:
     stale = sorted((t for t in open_ if t.kind == "now" and not t.due and t.age(today) >= config.STALE_DAYS()),
                    key=lambda t: -t.age(today))
 
-    out = [f"☀️ **{md(today)} ({WD[today.weekday()]}) 오늘의 할 일**"]
+    out: list[str] = []
     if overdue:
-        out += ["", "🚨 **마감 지남**"] + [_line(t, today) for t in overdue]
+        out += [f"🚨 **마감 지남 ({len(overdue)})**"] + [_line(t, today) for t in overdue] + [""]
     if today_:
-        out += ["", "📌 **오늘 마감**"] + [_line(t, today) for t in today_]
+        out += [f"📌 **오늘 마감 ({len(today_)})**"] + [_line(t, today) for t in today_] + [""]
     if soon:
-        out += ["", "📅 **3일 안에 마감**"] + [_line(t, today) for t in soon]
+        out += [f"📅 **3일 안에 마감 ({len(soon)})**"] + [_line(t, today) for t in soon] + [""]
     if stale:
-        out += ["", f"⏳ **마감 없이 {config.STALE_DAYS()}일 넘은 일**"] + \
-               [_line(t, today, f" · 등록 {t.age(today)}일째") for t in stale]
-    if len(out) == 1:
-        out += ["", "급한 일 없음 👍"]
-    out += ["", f"진행 중 {len(open_)}개" + (f" · 어제 완료 {archived_yesterday}개 보관함으로 정리" if archived_yesterday else "")]
-    return "\n".join(out)
+        out += [f"⏳ **마감 없이 {config.STALE_DAYS()}일 넘게 그대로 ({len(stale)})**"] + _grouped(stale)
+    if not out:
+        out = ["급한 일 없음 👍"]
+    footer = f"진행 중 {len(open_)}개 · 오늘 마감 {len(today_)}개" +              (f" · 어제 완료 {archived_yesterday}개 정리" if archived_yesterday else "")
+    color = RED if overdue else ORANGE if today_ else GREEN
+    return _embed(f"☀️ {md(today)} ({WD[today.weekday()]}) 오늘의 할 일", out, footer, color)
 
 
 def evening(todos: list[Todo], today: date) -> str | None:
@@ -54,7 +82,7 @@ def evening(todos: list[Todo], today: date) -> str | None:
     return "\n".join(out)
 
 
-def weekly(todos: list[Todo], done_week: list[Todo], today: date) -> str:
+def weekly(todos: list[Todo], done_week: list[Todo], today: date) -> dict:
     start = today - timedelta(days=6)
     open_ = [t for t in todos if not t.checked]
     overdue = _sort(t for t in open_ if t.due and t.due < today)
@@ -63,26 +91,22 @@ def weekly(todos: list[Todo], done_week: list[Todo], today: date) -> str:
     wishes = sorted((t for t in open_ if t.kind == "wish" and not t.due), key=lambda t: t.registered)
     next_week = _sort(t for t in open_ if t.due and today < t.due <= today + timedelta(days=7))
 
-    out = [f"📊 **이번 주 회고 ({md(start)}~{md(today)})**", ""]
     if done_week:
-        names = ", ".join(t.title for t in sorted(done_week, key=lambda t: t.done))
-        out.append(f"✅ **완료 {len(done_week)}개**: {names}")
+        out = [f"✅ **완료 {len(done_week)}개**"] +               _capped([f"• {t.title}" for t in sorted(done_week, key=lambda t: t.done)])
     else:
-        out.append("✅ 이번 주 완료한 일 없음 — 다음 주엔 하나라도!")
+        out = ["✅ 이번 주 완료한 일 없음 — 다음 주엔 하나라도!"]
     if overdue:
-        out += ["", f"🚨 **마감 넘긴 일 {len(overdue)}개**"] + \
-               [f"• {t.title} ({(today - t.due).days}일 지남)" for t in overdue]
-    if old:
-        out += ["", "⏳ **오래 묵은 일**"] + [f"• {t.title} (등록 {t.age(today)}일째)" for t in old[:5]]
+        out += ["", f"🚨 **마감 넘긴 일 ({len(overdue)})**"] +                _capped([f"• {t.title} · {(today - t.due).days}일 지남" for t in overdue])
     if next_week:
-        out += ["", f"📅 **다음 주 마감 {len(next_week)}개**"] + \
-               [f"• {md(t.due)} ({WD[t.due.weekday()]}) {t.title}" for t in next_week]
+        out += ["", f"📅 **다음 주 마감 ({len(next_week)})**"] +                _capped([f"• {md(t.due)} ({WD[t.due.weekday()]}) {t.title}" for t in next_week])
+    if old:
+        out += ["", f"⏳ **2주 넘게 묵은 일 ({len(old)})**"] + _grouped(old, 5)
     if musts:
-        out += ["", f"📌 **해야 할 일 {len(musts)}개** (이번 주에 하나 진척 내볼까요?)"] + \
-               [f"• {_cat(t)}{t.title} (등록 {t.age(today)}일째)" for t in musts[:3]]
+        out += ["", f"📌 **해야 할 일 ({len(musts)})** — 하나라도 진척 내볼까요?"] + _grouped(musts, 6)
     if wishes:
-        out += ["", "💭 **하고 싶은 일** (이번 주에 하나 골라볼까요?)"] +                [f"• {t.title} (등록 {t.age(today)}일째)" for t in wishes[:3]]
-    return "\n".join(out)
+        out += ["", f"💭 **하고 싶은 일 ({len(wishes)})** — 하나 골라볼까요?"] + _grouped(wishes, 3)
+    footer = f"이번 주 완료 {len(done_week)}개 · 남은 할 일 {len(open_)}개"
+    return _embed(f"📊 이번 주 회고 ({md(start)}~{md(today)})", out, footer, BLUE)
 
 
 def _cat(t: Todo) -> str:

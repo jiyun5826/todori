@@ -17,6 +17,10 @@ FRI = date(2026, 11, 27)
 SUN = date(2026, 11, 29)
 
 
+def txt(e):
+    return "\n".join([e["title"], e["description"], e["footer"]["text"]])
+
+
 def T(title, due=None, reg=date(2026, 11, 20), container="must", checked=False, done=None):
     return todos.Todo("x", container, title, due, reg, checked, done)
 
@@ -24,13 +28,13 @@ def T(title, due=None, reg=date(2026, 11, 20), container="must", checked=False, 
 # ---------- reports ----------
 
 def test_morning_sections():
-    msg = reports.morning([T("k6", date(2026, 11, 25), container="overdue"),
+    msg = txt(reports.morning([T("k6", date(2026, 11, 25), container="overdue"),
                            T("과제", FRI), T("발표", date(2026, 11, 29)),
-                           T("블로그"), T("이미 끝", FRI, checked=True)], FRI, archived_yesterday=2)
-    assert "🚨 **마감 지남**\n• k6 · 11/25 (D+2)" in msg
-    assert "📌 **오늘 마감**\n• 과제" in msg
+                           T("블로그"), T("이미 끝", FRI, checked=True)], FRI, archived_yesterday=2))
+    assert "🚨 **마감 지남 (1)**\n• k6 · 11/25 (D+2)" in msg
+    assert "📌 **오늘 마감 (1)**\n• 과제" in msg
     assert "발표 · 11/29 (D-2)" in msg
-    assert "블로그 · 등록 7일째" in msg
+    assert "**마감 없이 3일 넘게 그대로 (1)**\n블로그" in msg
     assert "이미 끝" not in msg
     assert "어제 완료 2개" in msg
 
@@ -41,10 +45,10 @@ def test_evening_none_when_nothing_due():
 
 
 def test_weekly():
-    msg = reports.weekly([T("k6", date(2026, 11, 25)), T("시험", date(2026, 12, 1))],
-                         [T("과제", checked=True, done=date(2026, 11, 26))], SUN)
-    assert "11/23~11/29" in msg and "완료 1개**: 과제" in msg
-    assert "k6 (4일 지남)" in msg and "12/1 (화) 시험" in msg
+    msg = txt(reports.weekly([T("k6", date(2026, 11, 25)), T("시험", date(2026, 12, 1))],
+                             [T("과제", checked=True, done=date(2026, 11, 26))], SUN))
+    assert "11/23~11/29" in msg and "완료 1개**\n• 과제" in msg
+    assert "k6 · 4일 지남" in msg and "12/1 (화) 시험" in msg
 
 
 # ---------- interactions ----------
@@ -248,9 +252,9 @@ def test_missing_todo_suggested_from_aloc_only_and_add_button(fake, detect, monk
 def test_wish_not_nagged_in_morning_but_in_weekly():
     wish = todos.Todo("x", "wish", "기타 배우기", None, date(2026, 11, 10), False, kind="wish")
     must = T("블로그")
-    assert "기타 배우기" not in reports.morning([wish, must], FRI)
-    assert "블로그" in reports.morning([wish, must], FRI)
-    assert "💭 **하고 싶은 일**" in reports.weekly([wish], [], SUN)
+    assert "기타 배우기" not in txt(reports.morning([wish, must], FRI))
+    assert "블로그" in txt(reports.morning([wish, must], FRI))
+    assert "💭 **하고 싶은 일 (1)**" in txt(reports.weekly([wish], [], SUN))
 
 
 def test_wish_command(fake):

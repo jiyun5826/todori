@@ -40,9 +40,14 @@ def _target_channel() -> str:
     return _dm_channel
 
 
-def send_dm(content: str, components: list | None = None) -> dict:
-    """알림 보내기 (이름은 예전 그대로지만, 채널 ID 가 설정돼 있으면 그 채널로 간다)."""
-    body = {"content": _truncate(content), "allowed_mentions": {"parse": []}}
+def send_dm(content: "str | dict", components: list | None = None) -> dict:
+    """알림 보내기 (이름은 예전 그대로지만, 채널 ID 가 설정돼 있으면 그 채널로 간다).
+    content 가 dict 면 Embed 로 보낸다."""
+    body = {"allowed_mentions": {"parse": []}}
+    if isinstance(content, dict):
+        body["embeds"] = [content]
+    else:
+        body["content"] = _truncate(content)
     if components:
         body["components"] = components
     return _req("POST", f"/channels/{_target_channel()}/messages", body)
