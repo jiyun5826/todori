@@ -257,7 +257,8 @@ def test_wish_not_nagged_in_morning_but_in_weekly():
     assert "💭 **하고 싶은 일 (1)**" in txt(reports.weekly([wish], [], SUN))
 
 
-def test_wish_command(fake):
+def test_wish_command(fake, monkeypatch):
+    monkeypatch.setattr(todos, "today_kst", lambda: FRI)
     assert "기타 배우기" in interactions.on_command("wish", {"text": "기타 배우기"})
     assert fake.lines("c-wish") == ["기타 배우기 · 등록 11/27"]
 
