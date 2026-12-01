@@ -84,7 +84,7 @@ def test_stranger_blocked(signed):
 
 def test_command_flow(fake):
     assert "스페인어 암기" in interactions.on_command("add", {"text": "내일까지 스페인어 암기"})
-    assert "스페인어 암기" in interactions.on_command("list", {})
+    assert "스페인어 암기" in interactions.on_command("list", {})["description"]
     assert "완료" in interactions.on_command("done", {"item": "스페인어 암기"})
 
 

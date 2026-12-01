@@ -113,28 +113,27 @@ def _cat(t: Todo) -> str:
     return f"[{t.category}] " if t.category else ""
 
 
-def listing(todos: list[Todo], today: date) -> str:
+def listing(todos: list[Todo], today: date) -> dict | str:
     open_ = [t for t in todos if not t.checked]
     if not open_:
         return "진행 중인 할 일이 없어요 🎉"
     groups = [("🚨 마감 지남", "overdue"), ("🔥 지금 할 일", "now"), ("📌 해야 할 일", "must"),
               ("💭 하고 싶은 일", "wish")]
-    out = []
+    out: list[str] = []
     for label, key in groups:
         items = [t for t in open_ if t.container == key]
         if not items:
             continue
-        out.append(f"**{label}**")
+        out.append(f"### {label} ({len(items)})")
         if key in ("now", "must"):  # 카테고리별로 묶어서 (노션 순서 그대로)
-            cats = list(dict.fromkeys(t.category for t in items))
-            for c in cats:
+            for c in dict.fromkeys(t.category for t in items):
                 if c:
-                    out.append(f"__{c}__")
+                    out.append(f"-# {c}")
                 out += [_line(t, today) for t in _sort(x for x in items if x.category == c)]
         else:
-            out += [(_line(t, today) if key != "overdue" else _line(replace_title(t), today)) for t in _sort(items)]
-        out.append("")
-    return "\n".join(out).strip()
+            out += [_line(replace_title(t) if key == "overdue" else t, today) for t in _sort(items)]
+    overdue = any(t.container == "overdue" for t in open_)
+    return _embed("📋 할 일 목록", out, f"진행 중 {len(open_)}개", RED if overdue else BLUE)
 
 
 def replace_title(t: Todo) -> Todo:

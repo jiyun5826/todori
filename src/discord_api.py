@@ -53,9 +53,12 @@ def send_dm(content: "str | dict", components: list | None = None) -> dict:
     return _req("POST", f"/channels/{_target_channel()}/messages", body)
 
 
-def edit_original(token: str, content: str, components: list | None = None) -> dict:
-    """지연 응답(type 5/6) 이후 실제 결과로 원래 메시지를 바꾼다."""
-    body = {"content": _truncate(content)}
+def edit_original(token: str, content: "str | dict", components: list | None = None) -> dict:
+    """지연 응답(type 5/6) 이후 실제 결과로 원래 메시지를 바꾼다. content 가 dict 면 Embed."""
+    if isinstance(content, dict):
+        body = {"content": "", "embeds": [content]}
+    else:
+        body = {"content": _truncate(content), "embeds": []}
     if components is not None:
         body["components"] = components
     return _req("PATCH", f"/webhooks/{config.DISCORD_APP_ID()}/{token}/messages/@original",
