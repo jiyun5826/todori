@@ -40,12 +40,12 @@ def _target_channel() -> str:
     return _dm_channel
 
 
-def send_dm(content: "str | dict", components: list | None = None) -> dict:
+def send_dm(content: "str | dict | list", components: list | None = None) -> dict:
     """알림 보내기 (이름은 예전 그대로지만, 채널 ID 가 설정돼 있으면 그 채널로 간다).
     content 가 dict 면 Embed 로 보낸다."""
     body = {"allowed_mentions": {"parse": []}}
-    if isinstance(content, dict):
-        body["embeds"] = [content]
+    if isinstance(content, (dict, list)):
+        body["embeds"] = content if isinstance(content, list) else [content]
     else:
         body["content"] = _truncate(content)
     if components:
@@ -53,10 +53,10 @@ def send_dm(content: "str | dict", components: list | None = None) -> dict:
     return _req("POST", f"/channels/{_target_channel()}/messages", body)
 
 
-def edit_original(token: str, content: "str | dict", components: list | None = None) -> dict:
+def edit_original(token: str, content: "str | dict | list", components: list | None = None) -> dict:
     """지연 응답(type 5/6) 이후 실제 결과로 원래 메시지를 바꾼다. content 가 dict 면 Embed."""
-    if isinstance(content, dict):
-        body = {"content": "", "embeds": [content]}
+    if isinstance(content, (dict, list)):
+        body = {"content": "", "embeds": content if isinstance(content, list) else [content]}
     else:
         body = {"content": _truncate(content), "embeds": []}
     if components is not None:

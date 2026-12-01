@@ -92,7 +92,7 @@ def handle(text: str, today: date | None = None) -> tuple[str, list]:
         return f"✅ 등록: **{t.title}** · {_fmt_due(t.due)} · {where}", []
 
     if action == "list":
-        return reports.listing(open_todos, today), []
+        return reports.listing(open_todos, today), reports.done_menu(open_todos)
 
     target = todos.find(str(plan.get("target", "")), open_todos) if action in ("edit", "done") else None
     if action in ("edit", "done") and (not target or target.title != str(plan.get("target", "")).strip()):

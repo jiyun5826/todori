@@ -41,7 +41,7 @@ def _capped(lines: list[str], limit: int = 5) -> list[str]:
     return lines[:limit] + ([f"-# … 외 {len(lines) - limit}개"] if len(lines) > limit else [])
 
 
-RED, ORANGE, GREEN, BLUE = 0xE5484D, 0xF5A524, 0x30A46C, 0x5B8DEF
+RED, ORANGE, GREEN, BLUE, GRAY = 0xE5484D, 0xF5A524, 0x30A46C, 0x5B8DEF, 0x80848E
 
 
 def morning(todos: list[Todo], today: date, archived_yesterday: int = 0) -> dict:
@@ -113,27 +113,71 @@ def _cat(t: Todo) -> str:
     return f"[{t.category}] " if t.category else ""
 
 
-def listing(todos: list[Todo], today: date) -> dict | str:
+def _field(name: str, lines: list[str], inline: bool) -> dict:
+    """embed field 값은 1024자 제한 → 넘치면 '외 N개'로 자른다."""
+    kept: list[str] = []
+    for i, ln in enumerate(lines):
+        rest = sum(1 for x in lines[i:] if x.startswith("•"))
+        if len("\n".join(kept + [ln])) > 1000:
+            kept.append(f"… 외 {rest}개")
+            break
+        kept.append(ln)
+    return {"name": name, "value": "\n".join(kept) or "-", "inline": inline}
+
+
+def _section_lines(items: list[Todo], today: date, by_cat: bool) -> list[str]:
+    if not by_cat:
+        return [_line(t, today) for t in _sort(items)]
+    out = []
+    for c in dict.fromkeys(t.category for t in items):
+        if c:
+            out.append(f"__{c}__")
+        out += [_line(t, today) for t in _sort(x for x in items if x.category == c)]
+    return out
+
+
+def listing(todos: list[Todo], today: date, note: str = "") -> list[dict] | str:
+    """목록 — 마감 지남(빨강) / 지금·해야 할 일 두 칸(파랑) / 하고 싶은 일(회색) 박스."""
     open_ = [t for t in todos if not t.checked]
     if not open_:
-        return "진행 중인 할 일이 없어요 🎉"
-    groups = [("🚨 마감 지남", "overdue"), ("🔥 지금 할 일", "now"), ("📌 해야 할 일", "must"),
-              ("💭 하고 싶은 일", "wish")]
-    out: list[str] = []
-    for label, key in groups:
-        items = [t for t in open_ if t.container == key]
+        return (note + "\n" if note else "") + "진행 중인 할 일이 없어요 🎉"
+    sec = {k: [t for t in open_ if t.container == k] for k in ("overdue", "now", "must", "wish")}
+    embeds = []
+    if sec["overdue"]:  # 빨간 박스
+        embeds.append({"color": RED, "fields": [_field(
+            f"🚨 마감 지남 ({len(sec['overdue'])})",
+            [_line(replace_title(t), today) for t in _sort(sec["overdue"])], False)]})
+    main = [_field(f"{label} ({len(sec[k])})", _section_lines(sec[k], today, True), True)
+            for k, label in (("now", "🔥 지금 할 일"), ("must", "📌 해야 할 일")) if sec[k]]
+    if main:  # 파란 박스, 두 칸
+        embeds.append({"color": BLUE, "fields": main})
+    if sec["wish"]:  # 회색 박스
+        embeds.append({"color": GRAY, "fields": [_field(
+            f"💭 하고 싶은 일 ({len(sec['wish'])})", _section_lines(sec["wish"], today, False), False)]})
+    embeds[0]["title"] = "📋 할 일 목록"
+    if note:
+        embeds[0]["description"] = note
+    embeds[-1]["footer"] = {"text": f"진행 중 {len(open_)}개 · 아래에서 골라 바로 완료"}
+    return embeds
+
+
+def done_menu(todos: list[Todo]) -> list:
+    """완료 드롭다운 (select 하나당 25개 제한 → 지금 할 일 / 나머지로 나눔)."""
+    open_ = _sort(t for t in todos if not t.checked)
+    groups = [("🔥 지금 할 일 완료…", [t for t in open_ if t.kind == "now"]),
+              ("📌 해야 할 일 · 💭 하고 싶은 일 완료…", [t for t in open_ if t.kind != "now"])]
+    if len(open_) <= 25:
+        groups = [("✅ 완료할 일 선택…", open_)]
+    rows = []
+    for i, (ph, items) in enumerate(groups):
         if not items:
             continue
-        out.append(f"### {label} ({len(items)})")
-        if key in ("now", "must"):  # 카테고리별로 묶어서 (노션 순서 그대로)
-            for c in dict.fromkeys(t.category for t in items):
-                if c:
-                    out.append(f"-# {c}")
-                out += [_line(t, today) for t in _sort(x for x in items if x.category == c)]
-        else:
-            out += [_line(replace_title(t) if key == "overdue" else t, today) for t in _sort(items)]
-    overdue = any(t.container == "overdue" for t in open_)
-    return _embed("📋 할 일 목록", out, f"진행 중 {len(open_)}개", RED if overdue else BLUE)
+        rows.append({"type": 1, "components": [{
+            "type": 3, "custom_id": f"pick:done:{i}", "placeholder": ph,
+            "options": [{"label": t.title[:100], "value": t.title[:100],
+                         **({"description": t.category[:100]} if t.category else {})}
+                        for t in items[:25]]}]})
+    return rows
 
 
 def replace_title(t: Todo) -> Todo:

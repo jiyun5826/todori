@@ -84,7 +84,7 @@ def test_stranger_blocked(signed):
 
 def test_command_flow(fake):
     assert "스페인어 암기" in interactions.on_command("add", {"text": "내일까지 스페인어 암기"})
-    assert "스페인어 암기" in interactions.on_command("list", {})["description"]
+    assert "스페인어 암기" in str(interactions.on_command("list", {}))
     assert "완료" in interactions.on_command("done", {"item": "스페인어 암기"})
 
 
@@ -320,3 +320,26 @@ def test_worker_error_report_failure_does_not_raise(fake, fake_store, monkeypatc
         raise RuntimeError("404 Unknown Webhook")
     monkeypatch.setattr(discord_api, "edit_original", boom)
     interactions.worker({"id": "i2", "token": "t", "type": 2, "data": {"name": "list"}})  # 예외 없이 끝나야 함
+
+
+def test_list_two_columns_and_done_menu(fake, monkeypatch):
+    monkeypatch.setattr(todos, "today_kst", lambda: FRI)
+    now = todos.Todo("a", "now", "레쥬메 작성", None, FRI, False, kind="now", category="포트폴리오")
+    must = todos.Todo("b", "must", "AI Practitioner", None, FRI, False, kind="must")
+    wish = todos.Todo("c", "wish", "기타", None, FRI, False, kind="wish")
+    late = todos.Todo("d", "overdue", "k6", date(2026, 11, 25), FRI, False)
+    es = reports.listing([now, must, wish, late], FRI)
+    assert [e["color"] for e in es] == [reports.RED, reports.BLUE, reports.GRAY]
+    assert [f["inline"] for f in es[1]["fields"]] == [True, True]
+    assert "__포트폴리오__\n• 레쥬메 작성" in es[1]["fields"][0]["value"]
+    menu = reports.done_menu([now, must])
+    assert len(menu) == 1 and [o["value"] for o in menu[0]["components"][0]["options"]] == ["레쥬메 작성", "AI Practitioner"]
+    many = [todos.Todo(str(i), "now", f"일{i}", None, FRI, False, kind="now") for i in range(26)] + [must]
+    assert len(reports.done_menu(many)) == 2
+
+
+def test_done_pick_completes_and_redraws(fake, monkeypatch):
+    monkeypatch.setattr(todos, "today_kst", lambda: FRI)
+    interactions.on_command("add", {"text": "스페인어 암기"})
+    embed, menu = interactions.on_done_pick("스페인어 암기")
+    assert "🎉 완료: **스페인어 암기**" in str(embed)

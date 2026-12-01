@@ -108,13 +108,18 @@ def worker(data: dict):
         store.put(key, ttl_days=1)
     token = data["token"]
     try:
-        if data["type"] == COMPONENT:
+        if data["type"] == COMPONENT and data["data"]["custom_id"].startswith("pick:done"):
+            content, components = on_done_pick((data["data"].get("values") or [""])[0])
+            discord_api.edit_original(token, content, components)
+        elif data["type"] == COMPONENT:
             content, components = on_button(data["data"]["custom_id"])
             discord_api.edit_original(token, content, components)
         elif data["data"]["name"] == "todo":  # 자연어 → 등록·목록은 바로, 수정·완료는 확인 버튼
             import nlp
             content, components = nlp.handle(str(_options(data).get("text", "")))
             discord_api.edit_original(token, content, components)
+        elif data["data"]["name"] == "list":
+            discord_api.edit_original(token, *list_message())
         else:
             discord_api.edit_original(token, on_command(data["data"]["name"], _options(data)))
     except Exception as e:
@@ -144,6 +149,23 @@ def on_command(name: str, opts: dict) -> str:
         t = todos.complete(str(opts.get("item", "")), today)
         return f"🎉 완료: **{t.title}** (내일 아침에 보관함으로 정리돼요)" if t else "그 할 일을 못 찾았어요 🤔 `/list`로 확인해 보세요."
     return f"모르는 명령어예요: {name}"
+
+
+def list_message(note: str = "") -> tuple:
+    """목록 Embed + 완료 드롭다운."""
+    import reports
+    import todos
+    today = todos.today_kst()
+    items = todos.active(today)
+    return reports.listing(items, today, note), reports.done_menu(items)
+
+
+def on_done_pick(title: str) -> tuple:
+    """드롭다운에서 고른 할 일을 완료 처리하고, 목록을 새로 그려서 돌려준다."""
+    import todos
+    t = todos.complete(title)
+    note = f"🎉 완료: **{t.title}**" if t else f"🤔 **{title}** 을(를) 못 찾았어요 (이미 완료됐을 수도)"
+    return list_message(note)
 
 
 def on_button(custom_id: str) -> tuple[str, list]:

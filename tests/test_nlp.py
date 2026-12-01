@@ -108,5 +108,5 @@ def test_unknown_or_wrong_target_changes_nothing(env):
 def test_list(env):
     _, plans = env
     plans.append({"action": "list"})
-    msg = nlp.handle("뭐 남았어?", FRI)[0]["description"]
-    assert "-# 사이 (ALOC 6기)" in msg and "K6 붙이기" in msg
+    msg = str(nlp.handle("뭐 남았어?", FRI)[0])
+    assert "__사이 (ALOC 6기)__" in msg and "K6 붙이기" in msg
