@@ -130,6 +130,8 @@ def _section_lines(items: list[Todo], today: date, by_cat: bool) -> list[str]:
         return [_line(t, today) for t in _sort(items)]
     out = []
     for c in dict.fromkeys(t.category for t in items):
+        if out:
+            out.append("​")  # 카테고리 사이 빈 줄 (그냥 빈 줄은 디스코드가 지울 수 있어서 폭 0 문자)
         if c:
             out.append(f"__{c}__")
         out += [_line(t, today) for t in _sort(x for x in items if x.category == c)]
